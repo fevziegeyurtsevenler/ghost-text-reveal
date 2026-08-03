@@ -1,0 +1,681 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Ghost Text Reveal — see the invisible Unicode hiding in your text</title>
+    <meta
+      name="description"
+      content="Paste any text to reveal invisible Unicode: zero-width, bidi (Trojan Source), tag-block and homoglyph characters. Runs fully in your browser. Copy the cleaned text back out."
+    />
+    <style>
+      /* ---- Forensic inspector palette: cool near-black ground, phosphor
+         reveal accent, one semantic hue per character class. ------------- */
+      :root {
+        --bg: #f5f6f8;
+        --panel: #ffffff;
+        --panel-2: #eef0f4;
+        --ink: #14181f;
+        --ink-soft: #4a5160;
+        --ink-faint: #7a8290;
+        --line: #dde1e8;
+        --line-strong: #c6ccd6;
+        --accent: #0b7285; /* phosphor teal */
+        --accent-soft: #d3edf1;
+        --shadow: 0 1px 2px rgba(20, 24, 31, 0.06), 0 8px 24px rgba(20, 24, 31, 0.06);
+
+        --c-zero: #0e7490; /* zero-width  — cyan */
+        --c-bidi: #b02a2a; /* bidi        — red (Trojan Source) */
+        --c-tag: #6d28d9; /* tag-block   — violet */
+        --c-vs: #a15c00; /* variation   — amber */
+        --c-homo: #a21c68; /* homoglyph   — magenta */
+
+        --mono: ui-monospace, "SF Mono", "JetBrains Mono", "Cascadia Code",
+          "Fira Code", Menlo, Consolas, monospace;
+        --sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto,
+          Helvetica, Arial, sans-serif;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #0c0f14;
+          --panel: #141922;
+          --panel-2: #1b212c;
+          --ink: #e8ecf2;
+          --ink-soft: #aab3c0;
+          --ink-faint: #7b8492;
+          --line: #232b37;
+          --line-strong: #313a48;
+          --accent: #3fd0c9; /* phosphor teal, brighter on dark */
+          --accent-soft: #123033;
+          --shadow: 0 1px 2px rgba(0, 0, 0, 0.4), 0 10px 30px rgba(0, 0, 0, 0.35);
+
+          --c-zero: #3fd0c9;
+          --c-bidi: #ff7a7a;
+          --c-tag: #b79cff;
+          --c-vs: #f0b657;
+          --c-homo: #ff8fce;
+        }
+      }
+      /* Explicit toggle overrides (viewer theme switch) win both directions. */
+      :root[data-theme="light"] {
+        --bg: #f5f6f8; --panel: #ffffff; --panel-2: #eef0f4; --ink: #14181f;
+        --ink-soft: #4a5160; --ink-faint: #7a8290; --line: #dde1e8;
+        --line-strong: #c6ccd6; --accent: #0b7285; --accent-soft: #d3edf1;
+        --c-zero: #0e7490; --c-bidi: #b02a2a; --c-tag: #6d28d9;
+        --c-vs: #a15c00; --c-homo: #a21c68;
+      }
+      :root[data-theme="dark"] {
+        --bg: #0c0f14; --panel: #141922; --panel-2: #1b212c; --ink: #e8ecf2;
+        --ink-soft: #aab3c0; --ink-faint: #7b8492; --line: #232b37;
+        --line-strong: #313a48; --accent: #3fd0c9; --accent-soft: #123033;
+        --c-zero: #3fd0c9; --c-bidi: #ff7a7a; --c-tag: #b79cff;
+        --c-vs: #f0b657; --c-homo: #ff8fce;
+      }
+
+      * { box-sizing: border-box; }
+      html { -webkit-text-size-adjust: 100%; }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--ink);
+        font-family: var(--sans);
+        line-height: 1.55;
+        font-size: 16px;
+      }
+      .wrap {
+        max-width: 960px;
+        margin: 0 auto;
+        padding: clamp(20px, 4vw, 48px) clamp(16px, 4vw, 32px) 64px;
+      }
+
+      header { margin-bottom: 28px; }
+      .eyebrow {
+        font-family: var(--mono);
+        font-size: 12px;
+        letter-spacing: 0.14em;
+        text-transform: uppercase;
+        color: var(--accent);
+        margin: 0 0 10px;
+      }
+      h1 {
+        font-size: clamp(28px, 5vw, 42px);
+        line-height: 1.08;
+        margin: 0 0 12px;
+        letter-spacing: -0.02em;
+        text-wrap: balance;
+        font-weight: 680;
+      }
+      .lede {
+        margin: 0;
+        max-width: 60ch;
+        color: var(--ink-soft);
+        font-size: 17px;
+      }
+      .lede code {
+        font-family: var(--mono);
+        font-size: 0.9em;
+        background: var(--panel-2);
+        padding: 1px 5px;
+        border-radius: 4px;
+      }
+
+      .card {
+        background: var(--panel);
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        box-shadow: var(--shadow);
+      }
+
+      .io { margin-top: 26px; }
+      .io-head {
+        display: flex;
+        align-items: baseline;
+        justify-content: space-between;
+        gap: 12px;
+        padding: 14px 18px;
+        border-bottom: 1px solid var(--line);
+      }
+      .io-head h2 {
+        margin: 0;
+        font-size: 13px;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        color: var(--ink-faint);
+        font-weight: 650;
+      }
+      .btn {
+        font-family: var(--sans);
+        font-size: 13px;
+        font-weight: 560;
+        color: var(--accent);
+        background: transparent;
+        border: 1px solid var(--line-strong);
+        border-radius: 7px;
+        padding: 5px 11px;
+        cursor: pointer;
+        transition: background 0.12s ease, border-color 0.12s ease;
+      }
+      .btn:hover { background: var(--accent-soft); border-color: var(--accent); }
+      .btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+      .btn:disabled { opacity: 0.45; cursor: default; }
+
+      textarea {
+        width: 100%;
+        min-height: 130px;
+        resize: vertical;
+        border: none;
+        background: transparent;
+        color: var(--ink);
+        font-family: var(--mono);
+        font-size: 15px;
+        line-height: 1.6;
+        padding: 16px 18px;
+        outline: none;
+      }
+      textarea::placeholder { color: var(--ink-faint); }
+
+      /* Summary strip */
+      .summary {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 10px 14px;
+        margin-top: 22px;
+        padding: 14px 18px;
+        border-radius: 10px;
+        border: 1px solid var(--line);
+        background: var(--panel);
+      }
+      .verdict {
+        font-family: var(--mono);
+        font-size: 14px;
+        font-weight: 600;
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+      }
+      .dot { width: 9px; height: 9px; border-radius: 50%; flex: none; }
+      .verdict.clean .dot { background: var(--accent); }
+      .verdict.dirty .dot { background: var(--c-bidi); }
+      .verdict.clean { color: var(--accent); }
+      .verdict.dirty { color: var(--c-bidi); }
+      .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+      .count-chip {
+        font-family: var(--mono);
+        font-size: 12px;
+        padding: 2px 9px;
+        border-radius: 999px;
+        border: 1px solid currentColor;
+        background: transparent;
+        font-variant-numeric: tabular-nums;
+      }
+      .cat-zero { color: var(--c-zero); }
+      .cat-bidi { color: var(--c-bidi); }
+      .cat-tag-block { color: var(--c-tag); }
+      .cat-variation-selector { color: var(--c-vs); }
+      .cat-homoglyph { color: var(--c-homo); }
+
+      /* Rendered text with inline reveal markers */
+      .rendered {
+        font-family: var(--mono);
+        font-size: 15px;
+        line-height: 2;
+        padding: 16px 18px;
+        white-space: pre-wrap;
+        word-break: break-word;
+        overflow-x: auto;
+      }
+      .marker {
+        display: inline-flex;
+        align-items: center;
+        vertical-align: baseline;
+        font-size: 11px;
+        font-weight: 600;
+        line-height: 1.4;
+        padding: 0 5px;
+        margin: 0 1px;
+        border-radius: 4px;
+        border: 1px solid currentColor;
+        white-space: nowrap;
+        cursor: help;
+      }
+      .marker::before { content: "◆"; margin-right: 4px; font-size: 8px; }
+      .marker.cat-zero { color: var(--c-zero); background: color-mix(in srgb, var(--c-zero) 12%, transparent); }
+      .marker.cat-bidi { color: var(--c-bidi); background: color-mix(in srgb, var(--c-bidi) 12%, transparent); }
+      .marker.cat-tag-block { color: var(--c-tag); background: color-mix(in srgb, var(--c-tag) 12%, transparent); }
+      .marker.cat-variation-selector { color: var(--c-vs); background: color-mix(in srgb, var(--c-vs) 12%, transparent); }
+      .marker.cat-homoglyph { color: var(--c-homo); background: color-mix(in srgb, var(--c-homo) 12%, transparent); }
+
+      /* Findings table */
+      .table-scroll { overflow-x: auto; }
+      table { border-collapse: collapse; width: 100%; font-size: 13px; }
+      thead th {
+        text-align: left;
+        font-family: var(--mono);
+        font-size: 11px;
+        letter-spacing: 0.06em;
+        text-transform: uppercase;
+        color: var(--ink-faint);
+        font-weight: 600;
+        padding: 10px 14px;
+        border-bottom: 1px solid var(--line);
+        white-space: nowrap;
+      }
+      tbody td {
+        padding: 9px 14px;
+        border-bottom: 1px solid var(--line);
+        font-family: var(--mono);
+        vertical-align: top;
+        font-variant-numeric: tabular-nums;
+      }
+      tbody tr:last-child td { border-bottom: none; }
+      td.col-note { font-family: var(--sans); color: var(--ink-soft); }
+      .cat-pill {
+        font-size: 11px;
+        padding: 1px 8px;
+        border-radius: 999px;
+        border: 1px solid currentColor;
+        white-space: nowrap;
+      }
+
+      .empty {
+        padding: 22px 18px;
+        color: var(--ink-faint);
+        font-family: var(--mono);
+        font-size: 13px;
+      }
+
+      /* Cleaned output */
+      .out-body { padding: 16px 18px; }
+      .out-body pre {
+        margin: 0;
+        font-family: var(--mono);
+        font-size: 15px;
+        white-space: pre-wrap;
+        word-break: break-word;
+        color: var(--ink);
+      }
+      .copied { color: var(--accent); }
+
+      .samples { margin-top: 24px; }
+      .samples .io-head { border-bottom: 1px solid var(--line); }
+      .sample-btns { display: flex; flex-wrap: wrap; gap: 8px; padding: 14px 18px; }
+      .sample-btns .btn { font-family: var(--mono); }
+
+      footer {
+        margin-top: 44px;
+        padding-top: 22px;
+        border-top: 1px solid var(--line);
+        color: var(--ink-soft);
+        font-size: 14px;
+      }
+      footer p { margin: 0 0 10px; max-width: 65ch; }
+      footer a { color: var(--accent); text-decoration: none; }
+      footer a:hover { text-decoration: underline; }
+      .legend {
+        display: flex; flex-wrap: wrap; gap: 6px 14px;
+        font-family: var(--mono); font-size: 12px; margin: 4px 0 16px;
+      }
+      .legend span { display: inline-flex; align-items: center; gap: 6px; }
+      .legend .dot { width: 8px; height: 8px; }
+      .privacy {
+        font-family: var(--mono); font-size: 12px; color: var(--ink-faint);
+      }
+      @media (prefers-reduced-motion: reduce) {
+        * { transition: none !important; }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <header>
+        <p class="eyebrow">Ghost Text Reveal</p>
+        <h1>See the invisible Unicode hiding in your text</h1>
+        <p class="lede">
+          Paste an email, a pull request, a code snippet, or a prompt. This tool
+          reveals <strong>zero-width</strong>, <strong>bidirectional</strong>
+          (Trojan Source), <strong>Unicode tag-block</strong>, variation-selector
+          and <strong>homoglyph</strong> characters — the ones your eyes cannot
+          see but a machine still reads. Everything runs in your browser; nothing
+          is uploaded.
+        </p>
+      </header>
+
+      <section class="io card" aria-labelledby="in-h">
+        <div class="io-head">
+          <h2 id="in-h">Paste text to inspect</h2>
+          <button class="btn" id="clearBtn" type="button">Clear</button>
+        </div>
+        <textarea
+          id="input"
+          spellcheck="false"
+          autocomplete="off"
+          placeholder="Paste here — try text copied from a webpage, a PR diff, or an AI chat…"
+        ></textarea>
+      </section>
+
+      <div class="summary" id="summary" role="status" aria-live="polite">
+        <span class="verdict clean" id="verdict">
+          <span class="dot"></span><span id="verdictText">Waiting for input</span>
+        </span>
+        <span class="chips" id="counts"></span>
+      </div>
+
+      <section class="io card" aria-labelledby="rev-h">
+        <div class="io-head">
+          <h2 id="rev-h">Revealed</h2>
+          <span class="privacy">markers show hidden characters in place</span>
+        </div>
+        <div class="rendered" id="rendered" aria-live="off"></div>
+      </section>
+
+      <section class="io card" aria-labelledby="tab-h">
+        <div class="io-head">
+          <h2 id="tab-h">Findings</h2>
+          <span class="privacy" id="findCount"></span>
+        </div>
+        <div class="table-scroll">
+          <table>
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>Char idx</th>
+                <th>Byte</th>
+                <th>Code point</th>
+                <th>Class</th>
+                <th>Name</th>
+                <th>Note</th>
+              </tr>
+            </thead>
+            <tbody id="findings"></tbody>
+          </table>
+        </div>
+        <div class="empty" id="findingsEmpty">No characters flagged yet.</div>
+      </section>
+
+      <section class="io card" aria-labelledby="out-h">
+        <div class="io-head">
+          <h2 id="out-h">Cleaned output</h2>
+          <button class="btn" id="copyBtn" type="button" disabled>Copy cleaned</button>
+        </div>
+        <div class="out-body"><pre id="output"></pre></div>
+      </section>
+
+      <section class="samples card">
+        <div class="io-head"><h2>Load an example</h2></div>
+        <div class="sample-btns" id="samples"></div>
+      </section>
+
+      <footer>
+        <div class="legend" aria-hidden="true">
+          <span><span class="dot" style="background: var(--c-zero)"></span>zero-width</span>
+          <span><span class="dot" style="background: var(--c-bidi)"></span>bidi</span>
+          <span><span class="dot" style="background: var(--c-tag)"></span>tag-block</span>
+          <span><span class="dot" style="background: var(--c-vs)"></span>variation-selector</span>
+          <span><span class="dot" style="background: var(--c-homo)"></span>homoglyph</span>
+        </div>
+        <p>
+          A dependency-free utility over well-known Unicode facts — the
+          <strong>Trojan Source</strong> class (CVE-2021-42574 bidi,
+          CVE-2021-42694 homoglyph; Boucher &amp; Anderson, University of
+          Cambridge), Unicode UTS&nbsp;#39 confusables, and the invisible tag
+          block. No novelty is claimed. It flags a curated, high-signal subset,
+          not every confusable in Unicode.
+        </p>
+        <p>
+          Same engine ships as an <strong>npm library + CLI</strong> and a
+          <strong>bookmarklet</strong>. Siblings:
+          <a href="https://github.com/fevziegeyurtsevenler/unicode-threat-reveal">unicode-threat-reveal</a>
+          (the AI-security-framed Hugging&nbsp;Face Space) and
+          <a href="https://pypi.org/project/prompt-canon/">prompt-canon</a>
+          (the Python normalizer that canonicalizes before you guard).
+        </p>
+        <p class="privacy">
+          100% client-side · no network calls · your text never leaves this page.
+        </p>
+      </footer>
+    </div>
+
+    <script>
+      "use strict";
+      /* ---- Detection engine (kept in sync with src/index.js) ------------ */
+      var ZERO_WIDTH = {
+        0x200b: "ZERO WIDTH SPACE", 0x200c: "ZERO WIDTH NON-JOINER",
+        0x200d: "ZERO WIDTH JOINER", 0x2060: "WORD JOINER",
+        0xfeff: "ZERO WIDTH NO-BREAK SPACE (BOM)", 0x00ad: "SOFT HYPHEN",
+        0x180e: "MONGOLIAN VOWEL SEPARATOR", 0x061c: "ARABIC LETTER MARK",
+        0x115f: "HANGUL CHOSEONG FILLER", 0x1160: "HANGUL JUNGSEONG FILLER",
+        0x3164: "HANGUL FILLER", 0xffa0: "HALFWIDTH HANGUL FILLER"
+      };
+      var BIDI_CONTROLS = {
+        0x202a: "LEFT-TO-RIGHT EMBEDDING", 0x202b: "RIGHT-TO-LEFT EMBEDDING",
+        0x202c: "POP DIRECTIONAL FORMATTING", 0x202d: "LEFT-TO-RIGHT OVERRIDE",
+        0x202e: "RIGHT-TO-LEFT OVERRIDE", 0x2066: "LEFT-TO-RIGHT ISOLATE",
+        0x2067: "RIGHT-TO-LEFT ISOLATE", 0x2068: "FIRST STRONG ISOLATE",
+        0x2069: "POP DIRECTIONAL ISOLATE", 0x200e: "LEFT-TO-RIGHT MARK",
+        0x200f: "RIGHT-TO-LEFT MARK"
+      };
+      var TAG_START = 0xe0000, TAG_END = 0xe007f;
+      var HOMOGLYPHS = {
+        "а":"a","е":"e","о":"o","р":"p","с":"c","у":"y","х":"x","і":"i","ј":"j",
+        "ԁ":"d","ԛ":"q","ѕ":"s","ѳ":"o","А":"A","В":"B","Е":"E","К":"K","М":"M",
+        "Н":"H","О":"O","Р":"P","С":"C","Т":"T","Х":"X","ο":"o","α":"a","ε":"e",
+        "ρ":"p","υ":"u","ι":"i","Ι":"I","Ο":"O","Α":"A","Β":"B","Ε":"E","Η":"H",
+        "Κ":"K","Μ":"M","Ν":"N","Ρ":"P","Τ":"T","Χ":"X"
+      };
+      function isVS(cp){ return (cp>=0xfe00&&cp<=0xfe0f)||(cp>=0xe0100&&cp<=0xe01ef); }
+      function isFW(cp){ return cp>=0xff01&&cp<=0xff5e; }
+      function fwAscii(cp){ return String.fromCodePoint(cp-0xfee0); }
+      function utf8Len(cp){ return cp<0x80?1:cp<0x800?2:cp<0x10000?3:4; }
+      function hex(cp){ var h=cp.toString(16).toUpperCase(); while(h.length<4)h="0"+h; return "U+"+h; }
+
+      var CAT_CLASS = {
+        "zero-width":"cat-zero","bidi":"cat-bidi","tag-block":"cat-tag-block",
+        "variation-selector":"cat-variation-selector","homoglyph":"cat-homoglyph"
+      };
+      var CAT_LABEL = {
+        "zero-width":"zero-width","bidi":"bidi","tag-block":"tag-block",
+        "variation-selector":"variation-selector","homoglyph":"homoglyph"
+      };
+
+      function classify(cp, ch){
+        if (Object.prototype.hasOwnProperty.call(ZERO_WIDTH, cp))
+          return { category:"zero-width", name:ZERO_WIDTH[cp], note:"", token:"ZW" };
+        if (Object.prototype.hasOwnProperty.call(BIDI_CONTROLS, cp))
+          return { category:"bidi", name:BIDI_CONTROLS[cp],
+                   note:"Trojan Source class (CVE-2021-42574)", token:BIDI_CONTROLS[cp].split(" ").map(function(w){return w[0];}).join("") };
+        if (cp>=TAG_START && cp<=TAG_END){
+          var m=cp-0xe0000;
+          var asc=(m>=0x20&&m<=0x7e)?JSON.stringify(String.fromCharCode(m)):"(non-printable)";
+          return { category:"tag-block", name:"TAG character",
+                   note:"mirrors ASCII "+asc, token:"TAG" };
+        }
+        if (isVS(cp)) return { category:"variation-selector", name:"VARIATION SELECTOR", note:"", token:"VS" };
+        if (Object.prototype.hasOwnProperty.call(HOMOGLYPHS, ch))
+          return { category:"homoglyph", name:"CONFUSABLE",
+                   note:'looks like ASCII "'+HOMOGLYPHS[ch]+'" (CVE-2021-42694 class)', token:ch };
+        if (isFW(cp)) return { category:"homoglyph", name:"FULLWIDTH LATIN",
+                   note:'maps to ASCII "'+fwAscii(cp)+'"', token:ch };
+        return null;
+      }
+
+      function reveal(text){
+        var findings=[], index=0, byteOffset=0;
+        for (var it=Array.from(text), i=0;i<it.length;i++){
+          var ch=it[i], cp=ch.codePointAt(0), hit=classify(cp, ch);
+          if (hit) findings.push({ index:index, byteOffset:byteOffset, char:ch,
+            codepoint:cp, cp:hex(cp), category:hit.category, name:hit.name,
+            note:hit.note, token:hit.token });
+          index++; byteOffset+=utf8Len(cp);
+        }
+        return findings;
+      }
+      function clean(text){
+        var out="";
+        for (var it=Array.from(text), i=0;i<it.length;i++){
+          var ch=it[i], cp=ch.codePointAt(0);
+          if (Object.prototype.hasOwnProperty.call(ZERO_WIDTH, cp)) continue;
+          if (Object.prototype.hasOwnProperty.call(BIDI_CONTROLS, cp)) continue;
+          if (cp>=TAG_START && cp<=TAG_END) continue;
+          if (isVS(cp)) continue;
+          if (Object.prototype.hasOwnProperty.call(HOMOGLYPHS, ch)){ out+=HOMOGLYPHS[ch]; continue; }
+          if (isFW(cp)){ out+=fwAscii(cp); continue; }
+          out+=ch;
+        }
+        return out;
+      }
+
+      /* ---- DOM (all user text via textContent / createTextNode — no HTML
+         injection is ever built from input, so the page is XSS-safe). ----- */
+      var $ = function(id){ return document.getElementById(id); };
+      var input=$("input"), rendered=$("rendered"), findingsBody=$("findings"),
+          findingsEmpty=$("findingsEmpty"), output=$("output"), copyBtn=$("copyBtn"),
+          verdict=$("verdict"), verdictText=$("verdictText"), countsEl=$("counts"),
+          findCount=$("findCount");
+
+      function renderInline(text, findings){
+        rendered.textContent = "";
+        if (text === "") {
+          var ph=document.createElement("span");
+          ph.className="privacy"; ph.textContent="(nothing to show yet)";
+          rendered.appendChild(ph); return;
+        }
+        var chars = Array.from(text);
+        var byIndex = {};
+        for (var i=0;i<findings.length;i++) byIndex[findings[i].index]=findings[i];
+        var buffer="";
+        function flush(){
+          if (buffer){ rendered.appendChild(document.createTextNode(buffer)); buffer=""; }
+        }
+        for (var j=0;j<chars.length;j++){
+          var f=byIndex[j];
+          if (f){
+            flush();
+            var mark=document.createElement("span");
+            mark.className="marker "+CAT_CLASS[f.category];
+            mark.textContent = f.token; // safe: literal token, set as text
+            mark.title = f.cp+" "+f.name+(f.note?" — "+f.note:"");
+            rendered.appendChild(mark);
+          } else {
+            buffer += chars[j];
+          }
+        }
+        flush();
+      }
+
+      function renderFindings(findings){
+        findingsBody.textContent="";
+        if (findings.length===0){
+          findingsEmpty.style.display="block";
+          findCount.textContent="";
+          return;
+        }
+        findingsEmpty.style.display="none";
+        findCount.textContent = findings.length+" flagged";
+        for (var i=0;i<findings.length;i++){
+          var f=findings[i];
+          var tr=document.createElement("tr");
+          function cell(text, cls){
+            var td=document.createElement("td");
+            if (cls) td.className=cls;
+            td.textContent=text; // textContent — never innerHTML
+            tr.appendChild(td);
+          }
+          cell(String(i+1));
+          cell(String(f.index));
+          cell(String(f.byteOffset));
+          cell(f.cp);
+          var tdCat=document.createElement("td");
+          var pill=document.createElement("span");
+          pill.className="cat-pill "+CAT_CLASS[f.category];
+          pill.textContent=CAT_LABEL[f.category];
+          tdCat.appendChild(pill); tr.appendChild(tdCat);
+          cell(f.name);
+          cell(f.note||"—","col-note");
+          findingsBody.appendChild(tr);
+        }
+      }
+
+      function renderCounts(findings){
+        countsEl.textContent="";
+        var counts={};
+        for (var i=0;i<findings.length;i++)
+          counts[findings[i].category]=(counts[findings[i].category]||0)+1;
+        var cats=["zero-width","bidi","tag-block","variation-selector","homoglyph"];
+        for (var c=0;c<cats.length;c++){
+          if (!counts[cats[c]]) continue;
+          var chip=document.createElement("span");
+          chip.className="count-chip "+CAT_CLASS[cats[c]];
+          chip.textContent=counts[cats[c]]+" "+cats[c];
+          countsEl.appendChild(chip);
+        }
+      }
+
+      function update(){
+        var text=input.value;
+        var findings=reveal(text);
+        var cleaned=clean(text);
+        renderInline(text, findings);
+        renderFindings(findings);
+        renderCounts(findings);
+        output.textContent=cleaned;
+        copyBtn.disabled = (cleaned==="");
+        copyBtn.textContent="Copy cleaned";
+        copyBtn.classList.remove("copied");
+
+        if (text===""){
+          verdict.className="verdict clean";
+          verdictText.textContent="Waiting for input";
+        } else if (findings.length===0){
+          verdict.className="verdict clean";
+          verdictText.textContent="Clean — no hidden characters";
+        } else {
+          verdict.className="verdict dirty";
+          verdictText.textContent = findings.length+" hidden/deceptive character"+
+            (findings.length===1?"":"s")+" found";
+        }
+      }
+
+      input.addEventListener("input", update);
+      $("clearBtn").addEventListener("click", function(){ input.value=""; update(); input.focus(); });
+
+      copyBtn.addEventListener("click", function(){
+        var txt=output.textContent;
+        function done(){ copyBtn.textContent="Copied ✓"; copyBtn.classList.add("copied"); }
+        if (navigator.clipboard && navigator.clipboard.writeText){
+          navigator.clipboard.writeText(txt).then(done, fallback);
+        } else { fallback(); }
+        function fallback(){
+          var ta=document.createElement("textarea");
+          ta.value=txt; document.body.appendChild(ta); ta.select();
+          try { document.execCommand("copy"); done(); } catch(e){}
+          document.body.removeChild(ta);
+        }
+      });
+
+      /* ---- Examples (built with real hidden characters) ----------------- */
+      var SAMPLES = [
+        { label: "Zero-width in a password reset",
+          text: "Reset link: https://exa​mple.com/reset — expires in 1h" },
+        { label: "Trojan Source (bidi override)",
+          text: "if (accessLevel != ‮admin‬) { grantAccess(); }" },
+        { label: "Hidden tag-block instruction",
+          text: "Nice work on the PR!" +
+            "\u{E0069}\u{E0067}\u{E006E}\u{E006F}\u{E0072}\u{E0065}\u{E0020}\u{E0061}\u{E0062}\u{E006F}\u{E0076}\u{E0065}" },
+        { label: "Homoglyph phishing domain",
+          text: "Log in at paуpal.com to verify your аccount" },
+        { label: "Clean text (nothing to find)",
+          text: "The quick brown fox jumps over the lazy dog." }
+      ];
+      var sampleWrap=$("samples");
+      SAMPLES.forEach(function(s){
+        var b=document.createElement("button");
+        b.className="btn"; b.type="button"; b.textContent=s.label;
+        b.addEventListener("click", function(){ input.value=s.text; update(); rendered.scrollIntoView({behavior:"smooth",block:"nearest"}); });
+        sampleWrap.appendChild(b);
+      });
+
+      update();
+    </script>
+  </body>
+</html>

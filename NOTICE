@@ -1,0 +1,31 @@
+ghost-text-reveal
+Copyright 2026 Fevzi Ege Yurtsevenler
+
+This product includes software developed by Fevzi Ege Yurtsevenler.
+
+Licensed under the Apache License, Version 2.0 (the "License");
+you may not use this file except in compliance with the License.
+You may obtain a copy of the License at
+
+    http://www.apache.org/licenses/LICENSE-2.0
+
+Unless required by applicable law or agreed to in writing, software
+distributed under the License is distributed on an "AS IS" BASIS,
+WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+See the License for the specific language governing permissions and
+limitations under the License.
+
+---------------------------------------------------------------------------
+
+This tool is a utility over well-known Unicode facts; no novelty is claimed.
+It builds on prior art credited in the README:
+
+  - Trojan Source: CVE-2021-42574 (bidirectional) and CVE-2021-42694
+    (homoglyph), Boucher & Anderson, University of Cambridge.
+  - Unicode UTS #39, "Unicode Security Mechanisms" (confusables / restriction).
+  - Unicode UAX #9 (Bidirectional Algorithm) and UTS #55.
+
+The curated confusable table reproduces a small, manually reviewed subset of
+the character equivalences published in the Unicode Security Mechanisms data
+(UTS #39, "confusables.txt"), distributed by Unicode, Inc. under the Unicode
+License. This project does not redistribute the Unicode data files.

@@ -1,0 +1,50 @@
+{
+  "name": "ghost-text-reveal",
+  "version": "0.1.0",
+  "description": "Reveal invisible Unicode — zero-width, bidi (Trojan Source), tag-block and homoglyph characters hiding in any pasted text. Dependency-free library, CLI and bookmarklet.",
+  "keywords": [
+    "unicode",
+    "invisible-characters",
+    "zero-width",
+    "zero-width-character-detector",
+    "bidi",
+    "trojan-source",
+    "homoglyph",
+    "confusables",
+    "hidden-characters",
+    "security",
+    "sanitize",
+    "prompt-injection"
+  ],
+  "license": "Apache-2.0",
+  "author": "Fevzi Ege Yurtsevenler <egeyurtsevenler@gmail.com>",
+  "homepage": "https://github.com/fevziegeyurtsevenler/ghost-text-reveal",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/fevziegeyurtsevenler/ghost-text-reveal.git"
+  },
+  "bugs": {
+    "url": "https://github.com/fevziegeyurtsevenler/ghost-text-reveal/issues"
+  },
+  "type": "commonjs",
+  "main": "src/index.js",
+  "bin": {
+    "ghost-text-reveal": "bin/cli.js"
+  },
+  "files": [
+    "src/",
+    "bin/",
+    "static/",
+    "bookmarklet.js",
+    "bookmarklet.md",
+    "README.md",
+    "NOTICE",
+    "LICENSE"
+  ],
+  "scripts": {
+    "test": "node --test"
+  },
+  "engines": {
+    "node": ">=16"
+  }
+}
