@@ -102,7 +102,10 @@ That makes it usable as a gate: `ghost-text-reveal -q "$MSG" || echo "hidden cha
 confusable in Unicode (UTS #39 lists thousands) and not every possible invisible code
 point. It does **not** claim to catch all obfuscation, and `clean()` is a normalizer,
 not a security boundary: treat it as a reveal-and-tidy utility, not a guarantee.
-False positives are possible when text legitimately mixes scripts.
+False positives are possible: some flagged characters have legitimate uses —
+directional marks (LRM/RLM) and soft hyphens appear in real bidirectional or
+hyphenated text, and confusables fire on text that intentionally mixes scripts.
+Inspect the findings; do not blind-`clean()` content whose language you don't control.
 
 ## Prior art & honesty
 

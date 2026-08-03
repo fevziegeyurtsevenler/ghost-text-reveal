@@ -455,6 +455,11 @@
         0x2069: "POP DIRECTIONAL ISOLATE", 0x200e: "LEFT-TO-RIGHT MARK",
         0x200f: "RIGHT-TO-LEFT MARK"
       };
+      var BIDI_ABBR = {
+        0x202a: "LRE", 0x202b: "RLE", 0x202c: "PDF", 0x202d: "LRO",
+        0x202e: "RLO", 0x2066: "LRI", 0x2067: "RLI", 0x2068: "FSI",
+        0x2069: "PDI", 0x200e: "LRM", 0x200f: "RLM"
+      };
       var TAG_START = 0xe0000, TAG_END = 0xe007f;
       var HOMOGLYPHS = {
         "а":"a","е":"e","о":"o","р":"p","с":"c","у":"y","х":"x","і":"i","ј":"j",
@@ -483,7 +488,7 @@
           return { category:"zero-width", name:ZERO_WIDTH[cp], note:"", token:"ZW" };
         if (Object.prototype.hasOwnProperty.call(BIDI_CONTROLS, cp))
           return { category:"bidi", name:BIDI_CONTROLS[cp],
-                   note:"Trojan Source class (CVE-2021-42574)", token:BIDI_CONTROLS[cp].split(" ").map(function(w){return w[0];}).join("") };
+                   note:"Trojan Source class (CVE-2021-42574)", token:BIDI_ABBR[cp] || "BIDI" };
         if (cp>=TAG_START && cp<=TAG_END){
           var m=cp-0xe0000;
           var asc=(m>=0x20&&m<=0x7e)?JSON.stringify(String.fromCharCode(m)):"(non-printable)";
