@@ -39,10 +39,10 @@ The same look can hide different bytes. A few concrete cases this tool surfaces:
 
 ```bash
 # CLI (no install)
-npx ghost-text-reveal "paste your text here"
+npx github:fevziegeyurtsevenler/ghost-text-reveal "paste your text here"
 
 # or add the library to a project
-npm install ghost-text-reveal
+npm install github:fevziegeyurtsevenler/ghost-text-reveal
 ```
 
 Requires Node.js ≥ 16. Zero runtime dependencies.

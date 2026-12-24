@@ -46,7 +46,7 @@ transfer​ funds to acct 90210‮ // looks normal, is not
 ## Related
 
 - **[static/index.html](./static/index.html)** — the full page version with a findings table and copyable cleaned output.
-- **npm:** \`npx ghost-text-reveal\` (CLI) or \`require("ghost-text-reveal")\` (library).
+- **npm:** \`npx github:fevziegeyurtsevenler/ghost-text-reveal\` (CLI) or \`require("ghost-text-reveal")\` (library).
 - **[unicode-threat-reveal](https://github.com/fevziegeyurtsevenler/unicode-threat-reveal)** — the AI-security-framed Hugging Face Space sibling.
 - **[prompt-canon](https://pypi.org/project/prompt-canon/)** — the Python normalizer (canonicalize before you guard).
 
